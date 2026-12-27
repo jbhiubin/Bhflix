@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StreamVault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #111111;
+      --bg-elevated: #1b1b1b;
+      --surface: #222222;
+      --text: #f5f5f5;
+      --text-muted: #a3a3a3;
+      --accent: #e50914;
+      --accent-hover: #f40612;
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Navigation Bar */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 4%;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(17, 17, 17, 0.6) 65%, transparent 100%);
+      transition: background-color 0.25s ease;
+    }
+
+    .navbar.scrolled {
+      background-color: rgba(17, 17, 17, 0.96);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--accent);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .brand span {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .search-box {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 36px 10px 40px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-box input:focus {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: none;
+      line-height: 1;
+    }
+
+    .clear-btn.visible {
+      display: block;
+    }
+
+    /* Main Content */
+    .main {
+      padding: 96px 4% 60px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .result-count {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Netflix-style Poster Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+      .brand {
+        font-size: 1.15rem;
+      }
+      .main {
+        padding-top: 84px;
+      }
+    }
+
+    .card {
+      position: relative;
+      background-color: var(--bg-elevated);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      aspect-ratio: 2 / 3;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, z-index 0s;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .card:hover {
+      transform: scale(1.06);
+      z-index: 10;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.75);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: opacity 0.3s ease;
+    }
+
+    .card-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 14px;
+      background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.92) 100%);
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.25;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    .card-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Fallback poster when no image loads */
+    .poster-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      background: linear-gradient(145deg, #2a2a2a 0%, #141414 100%);
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .empty-state {
+      display: none;
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      color: var(--text);
+      margin-bottom: 8px;
+      font-size: 1.2rem;
+    }
+
+    /* Full-Screen URL Viewer */
+    .viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #000;
+      display: none;
+      flex-direction: column;
+    }
+
+    .viewer.active {
+      display: flex;
+    }
+
+    .viewer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: #141414;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .viewer-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.2s, opacity 0.2s;
+    }
+
+    .btn-back {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-back:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .viewer-title {
+      font-size: 1rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .viewer-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #0b0b0b;
+    }
+
+    .viewer-note {
+      padding: 6px 20px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: #141414;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="brand" id="homeLogo">STREAM<span>VAULT</span></div>
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" id="searchInput" placeholder="Search titles..." autocomplete="off" />
+      <button class="clear-btn" id="clearSearch" aria-label="Clear search">&times;</button>
+    </div>
+  </header>
+
+  <!-- Home Grid View -->
+  <main class="main" id="homeView">
+    <div class="section-header">
+      <h1 class="section-title" id="sectionTitle">Browse Collection</h1>
+      <span class="result-count" id="resultCount"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty-state" id="emptyState">
+      <h3>No titles found</h3>
+      <p>Try searching for a different title.</p>
+    </div>
+  </main>
+
+  <!-- Embedded Page Viewer -->
+  <section class="viewer" id="viewer" aria-hidden="true">
+    <div class="viewer-bar">
+      <div class="viewer-left">
+        <button class="btn btn-back" id="backBtn">&larr; Home</button>
+        <span class="viewer-title" id="viewerTitle"></span>
+      </div>
+      <a class="btn btn-secondary" id="openExternalBtn" href="#" target="_blank" rel="noopener noreferrer">
+        Open in New Tab &#8599;
+      </a>
+    </div>
+    <iframe class="viewer-frame" id="viewerFrame" src="about:blank" allowfullscreen></iframe>
+    <div class="viewer-note">
+      If a site prevents embedded viewing, click <strong>Open in New Tab</strong> above.
+    </div>
+  </section>
+
+  <script>
+    // =========================================================================
+    // 1. ADD YOUR TITLES AND URLS HERE
+    //    Posters are automatically fetched from IMDb using the "title".
+    //    Tip: Add the year for remakes (e.g., "Dune 2021").
+    //    Optional: add `poster: "https://..."` to override any poster manually.
+    // =========================================================================
+    const MY_ITEMS = [
+      { title: "Interstellar", url: "https://www.imdb.com/title/tt0816692/" },
+      { title: "Inception", url: "https://www.imdb.com/title/tt1375666/" },
+      { title: "The Dark Knight", url: "https://www.imdb.com/title/tt0468569/" },
+      { title: "Stranger Things", url: "https://www.imdb.com/title/tt4574334/" },
+      { title: "Breaking Bad", url: "https://www.imdb.com/title/tt0903747/" },
+      { title: "Oppenheimer", url: "https://www.imdb.com/title/tt15398776/" },
+      { title: "Dune 2021", url: "https://www.imdb.com/title/tt1160419/" },
+      { title: "Spider-Man: Across the Spider-Verse", url: "https://www.imdb.com/title/tt9362722/" }
+    ];
+
+    // =========================================================================
+    // 2. APP LOGIC (No need to edit below unless customizing)
+    // =========================================================================
+    const gridEl = document.getElementById("grid");
+    const searchInput = document.getElementById("searchInput");
+    const clearSearch = document.getElementById("clearSearch");
+    const emptyState = document.getElementById("emptyState");
+    const sectionTitle = document.getElementById("sectionTitle");
+    const resultCount = document.getElementById("resultCount");
+    const navbar = document.getElementById("navbar");
+    const homeLogo = document.getElementById("homeLogo");
+
+    const viewer = document.getElementById("viewer");
+    const viewerFrame = document.getElementById("viewerFrame");
+    const viewerTitle = document.getElementById("viewerTitle");
+    const openExternalBtn = document.getElementById("openExternalBtn");
+    const backBtn = document.getElementById("backBtn");
+
+    // In-memory + localStorage cache for fetched IMDb posters
+    const CACHE_KEY = "streamvault_poster_cache_v2";
+    let posterCache = {};
+    try {
+      posterCache = JSON.parse(localStorage.getItem(CACHE_KEY)) || {};
+    } catch {
+      posterCache = {};
+    }
+
+    function saveCache() {
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(posterCache));
+      } catch {
+        // Ignore storage quota issues
+      }
+    }
+
+    // Automatically fetch IMDb poster + year from a title with endpoint & proxy fallbacks
+    async function fetchImdbPoster(title) {
+      const cleanTitle = title.trim();
+      const key = cleanTitle.toLowerCase();
+      if (posterCache[key]) return posterCache[key];
+
+      const firstChar = key.replace(/[^a-z0-9]/g, "")[0] || "a";
+      const slug = encodeURIComponent(key);
+
+      const imdbEndpoints = [
+        `https://v3.sg.media-imdb.com/suggestion/${firstChar}/${slug}.json`,
+        `https://v2.sg.media-imdb.com/suggestion/${firstChar}/${slug}.json`
+      ];
+
+      const proxyWrappers = [
+        url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+        url => `https://corsproxy.io/?${encodeURIComponent(url)}`
+      ];
+
+      for (const endpoint of imdbEndpoints) {
+        for (const wrap of proxyWrappers) {
+          try {
+            const res = await fetch(wrap(endpoint));
+            if (!res.ok) continue;
+
+            const data = await res.json();
+            const items = data.d || [];
+
+            // Prefer movie/TV titles (id starts with "tt") that have a poster image
+            const match =
+              items.find(item => item.id?.startsWith("tt") && item.i?.imageUrl) ||
+              items.find(item => item.i?.imageUrl);
+
+            if (match?.i?.imageUrl) {
+              // Request a lighter thumbnail instead of the full original file
+              const thumbUrl = match.i.imageUrl.replace(
+                /\._V1_.*\.jpg$/i,
+                "._V1_UX400_.jpg"
+              );
+
+              const result = {
+                imageUrl: thumbUrl,
+                year: match.y || "",
+                imdbId: match.id || ""
+              };
+
+              posterCache[key] = result;
+              saveCache();
+              return result;
+            }
+          } catch {
+            // Silently try the next proxy/endpoint
+          }
+        }
+      }
+
+      return null;
+    }
+
+    // Create card DOM element
+    function createCard(item) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-label", `Open ${item.title}`);
+
+      const fallback = document.createElement("div");
+      fallback.className = "poster-fallback";
+      fallback.textContent = item.title;
+      card.appendChild(fallback);
+
+      const overlay = document.createElement("div");
+      overlay.className = "card-overlay";
+      const titleEl = document.createElement("div");
+      titleEl.className = "card-title";
+      titleEl.textContent = item.title;
+      const metaEl = document.createElement("div");
+      metaEl.className = "card-meta";
+      metaEl.textContent = item.year || "";
+      overlay.appendChild(titleEl);
+      overlay.appendChild(metaEl);
+      card.appendChild(overlay);
+
+      // Apply poster (manual override or IMDb fetch)
+      const applyPoster = (imageUrl, year) => {
+        if (!imageUrl) return;
+        const img = document.createElement("img");
+        img.src = imageUrl;
+        img.alt = item.title;
+        img.loading = "lazy";
+        img.onload = () => fallback.remove();
+        img.onerror = () => img.remove();
+        card.insertBefore(img, overlay);
+        if (year) metaEl.textContent = year;
+      };
+
+      if (item.poster) {
+        applyPoster(item.poster, item.year || "");
+      } else {
+        fetchImdbPoster(item.title).then(info => {
+          if (info && info.imageUrl) {
+            applyPoster(info.imageUrl, info.year);
+          }
+        });
+      }
+
+      // Click & keyboard navigation
+      const openHandler = () => openItem(item, true);
+      card.addEventListener("click", openHandler);
+      card.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openHandler();
+        }
+      });
+
+      return card;
+    }
+
+    // Render grid based on search query
+    function renderGrid(query = "") {
+      const q = query.trim().toLowerCase();
+      const filtered = q
+        ? MY_ITEMS.filter(item => item.title.toLowerCase().includes(q))
+        : MY_ITEMS;
+
+      gridEl.innerHTML = "";
+      sectionTitle.textContent = q ? `Search results for "${query.trim()}"` : "Browse Collection";
+      resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "title" : "titles"}`;
+
+      if (filtered.length === 0) {
+        emptyState.style.display = "block";
+      } else {
+        emptyState.style.display = "none";
+        filtered.forEach(item => gridEl.appendChild(createCard(item)));
+      }
+    }
+
+    // Open target URL in embedded viewer & push browser history state
+    function openItem(item, pushHistory = true) {
+      viewerTitle.textContent = item.title;
+      openExternalBtn.href = item.url;
+      viewerFrame.src = item.url;
+      viewer.classList.add("active");
+      viewer.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+
+      if (pushHistory) {
+        const hash = `#watch/${encodeURIComponent(item.title)}`;
+        history.pushState({ view: "watch", title: item.title, url: item.url }, item.title, hash);
+      }
+    }
+
+    // Close viewer & return to home grid
+    function closeViewer(pushHistory = false) {
+      viewer.classList.remove("active");
+      viewer.setAttribute("aria-hidden", "true");
+      viewerFrame.src = "about:blank";
+      document.body.style.overflow = "";
+
+      if (pushHistory) {
+        history.pushState({ view: "home" }, "", window.location.pathname + window.location.search);
+      }
+    }
+
+    // Browser Back / Forward button handling
+    window.addEventListener("popstate", e => {
+      if (e.state && e.state.view === "watch") {
+        openItem({ title: e.state.title, url: e.state.url }, false);
+      } else {
+        closeViewer(false);
+      }
+    });
+
+    // In-app Back button uses browser history so it behaves naturally
+    backBtn.addEventListener("click", () => {
+      if (history.state && history.state.view === "watch") {
+        history.back();
+      } else {
+        closeViewer(true);
+      }
+    });
+
+    // Logo resets to home and clears search
+    homeLogo.addEventListener("click", () => {
+      if (viewer.classList.contains("active")) {
+        closeViewer(true);
+      }
+      searchInput.value = "";
+      clearSearch.classList.remove("visible");
+      renderGrid("");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // Live search filtering
+    searchInput.addEventListener("input", e => {
+      const val = e.target.value;
+      clearSearch.classList.toggle("visible", val.length > 0);
+      renderGrid(val);
+    });
+
+    clearSearch.addEventListener("click", () => {
+      searchInput.value = "";
+      clearSearch.classList.remove("visible");
+      renderGrid("");
+      searchInput.focus();
+    });
+
+    // Navbar scroll effect
+    window.addEventListener("scroll", () => {
+      navbar.classList.toggle("scrolled", window.scrollY > 20);
+    });
+
+    // Initial render
+    history.replaceState({ view: "home" }, "", window.location.href);
+    renderGrid("");
+  </script>
+</body>
+</html>
