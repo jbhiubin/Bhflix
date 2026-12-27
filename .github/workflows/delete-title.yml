@@ -1,0 +1,77 @@
+name: Delete Title
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Title to search and delete"
+        required: true
+        type: string
+      match_mode:
+        description: "How to match the title"
+        required: false
+        type: choice
+        default: contains
+        options:
+          - contains
+          - exact
+
+permissions:
+  contents: write
+
+jobs:
+  delete-item:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Remove matching items from data.json
+        env:
+          INPUT_TITLE: ${{ inputs.title }}
+          MATCH_MODE: ${{ inputs.match_mode }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, sys
+
+          query = os.environ["INPUT_TITLE"].strip().lower()
+          mode = os.environ.get("MATCH_MODE", "contains").strip().lower()
+          path = "data.json"
+
+          if not os.path.exists(path):
+              print("data.json not found.")
+              sys.exit(1)
+
+          with open(path, "r", encoding="utf-8") as f:
+              items = json.load(f)
+
+          def matches(item):
+              title = str(item.get("title", "")).strip().lower()
+              return title == query if mode == "exact" else query in title
+
+          removed = [item for item in items if matches(item)]
+          kept = [item for item in items if not matches(item)]
+
+          if not removed:
+              print(f'No items matched "{query}" ({mode}). Nothing deleted.')
+              sys.exit(0)
+
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(kept, f, indent=2, ensure_ascii=False)
+
+          print(f"Deleted {len(removed)} item(s):")
+          for r in removed:
+              print(f" - {r.get('title')} ({r.get('url')})")
+          print(f"Remaining items: {len(kept)}")
+          EOF
+
+      - name: Commit and push data.json
+        env:
+          INPUT_TITLE: ${{ inputs.title }}
+        run: |
+          git diff --quiet data.json && echo "No changes to commit." && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "Delete: $INPUT_TITLE"
+          git push
