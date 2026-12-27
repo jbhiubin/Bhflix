@@ -1,0 +1,86 @@
+name: Add Title
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Title (add year if needed, e.g., Dune 2021)"
+        required: true
+        type: string
+      url:
+        description: "Website URL"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  add-item:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch IMDb poster and update data.json
+        env:
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_URL: ${{ inputs.url }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, urllib.parse, urllib.request
+
+          title = os.environ["INPUT_TITLE"].strip()
+          url = os.environ["INPUT_URL"].strip()
+          poster = ""
+          year = ""
+
+          # Fetch IMDb suggestion data server-side (no CORS proxy needed)
+          first = re.sub(r"[^a-z0-9]", "", title.lower())[:1] or "a"
+          slug = urllib.parse.quote(title.lower())
+          api_url = f"https://v3.sg.media-imdb.com/suggestion/{first}/{slug}.json"
+
+          try:
+              req = urllib.request.Request(api_url, headers={"User-Agent": "Mozilla/5.0"})
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+                  items = data.get("d", [])
+                  match = next(
+                      (i for i in items if str(i.get("id", "")).startswith("tt") and i.get("i", {}).get("imageUrl")),
+                      next((i for i in items if i.get("i", {}).get("imageUrl")), None),
+                  )
+                  if match:
+                      img = match["i"]["imageUrl"]
+                      poster = re.sub(r"\._V1_.*\.jpg$", "._V1_UX400_.jpg", img, flags=re.I)
+                      year = str(match.get("y", ""))
+          except Exception as e:
+              print(f"Poster lookup skipped: {e}")
+
+          # Load existing list and add the new item at the top
+          path = "data.json"
+          try:
+              with open(path, "r", encoding="utf-8") as f:
+                  existing = json.load(f)
+          except FileNotFoundError:
+              existing = []
+
+          existing.insert(0, {
+              "title": title,
+              "url": url,
+              "poster": poster,
+              "year": year
+          })
+
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(existing, f, indent=2, ensure_ascii=False)
+          EOF
+
+      - name: Commit and push data.json
+        env:
+          INPUT_TITLE: ${{ inputs.title }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "Add: $INPUT_TITLE"
+          git push
