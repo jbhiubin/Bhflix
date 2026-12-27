@@ -364,8 +364,8 @@
     </div>
     <div class="grid" id="grid"></div>
     <div class="empty-state" id="emptyState">
-      <h3>No titles found</h3>
-      <p>Try searching for a different title.</p>
+      <h3 id="emptyTitle">No titles found</h3>
+      <p id="emptyDesc">Try searching for a different title.</p>
     </div>
   </main>
 
@@ -387,30 +387,15 @@
   </section>
 
   <script>
-    // =========================================================================
-    // 1. ADD YOUR TITLES AND URLS HERE
-    //    Posters are automatically fetched from IMDb using the "title".
-    //    Tip: Add the year for remakes (e.g., "Dune 2021").
-    //    Optional: add `poster: "https://..."` to override any poster manually.
-    // =========================================================================
-    const MY_ITEMS = [
-      { title: "Interstellar", url: "https://www.imdb.com/title/tt0816692/" },
-      { title: "Inception", url: "https://www.imdb.com/title/tt1375666/" },
-      { title: "The Dark Knight", url: "https://www.imdb.com/title/tt0468569/" },
-      { title: "Stranger Things", url: "https://www.imdb.com/title/tt4574334/" },
-      { title: "Breaking Bad", url: "https://www.imdb.com/title/tt0903747/" },
-      { title: "Oppenheimer", url: "https://www.imdb.com/title/tt15398776/" },
-      { title: "Dune 2021", url: "https://www.imdb.com/title/tt1160419/" },
-      { title: "Spider-Man: Across the Spider-Verse", url: "https://www.imdb.com/title/tt9362722/" }
-    ];
+    // Items are loaded automatically from data.json (updated by your GitHub Action workflow)
+    let MY_ITEMS = [];
 
-    // =========================================================================
-    // 2. APP LOGIC (No need to edit below unless customizing)
-    // =========================================================================
     const gridEl = document.getElementById("grid");
     const searchInput = document.getElementById("searchInput");
     const clearSearch = document.getElementById("clearSearch");
     const emptyState = document.getElementById("emptyState");
+    const emptyTitle = document.getElementById("emptyTitle");
+    const emptyDesc = document.getElementById("emptyDesc");
     const sectionTitle = document.getElementById("sectionTitle");
     const resultCount = document.getElementById("resultCount");
     const navbar = document.getElementById("navbar");
@@ -422,7 +407,7 @@
     const openExternalBtn = document.getElementById("openExternalBtn");
     const backBtn = document.getElementById("backBtn");
 
-    // In-memory + localStorage cache for fetched IMDb posters
+    // Local cache only used if an item in data.json is missing a poster URL
     const CACHE_KEY = "streamvault_poster_cache_v2";
     let posterCache = {};
     try {
@@ -439,7 +424,7 @@
       }
     }
 
-    // Automatically fetch IMDb poster + year from a title with endpoint & proxy fallbacks
+    // Fallback IMDb poster fetch in case an entry in data.json has an empty poster
     async function fetchImdbPoster(title) {
       const cleanTitle = title.trim();
       const key = cleanTitle.toLowerCase();
@@ -467,13 +452,11 @@
             const data = await res.json();
             const items = data.d || [];
 
-            // Prefer movie/TV titles (id starts with "tt") that have a poster image
             const match =
               items.find(item => item.id?.startsWith("tt") && item.i?.imageUrl) ||
               items.find(item => item.i?.imageUrl);
 
             if (match?.i?.imageUrl) {
-              // Request a lighter thumbnail instead of the full original file
               const thumbUrl = match.i.imageUrl.replace(
                 /\._V1_.*\.jpg$/i,
                 "._V1_UX400_.jpg"
@@ -523,7 +506,6 @@
       overlay.appendChild(metaEl);
       card.appendChild(overlay);
 
-      // Apply poster (manual override or IMDb fetch)
       const applyPoster = (imageUrl, year) => {
         if (!imageUrl) return;
         const img = document.createElement("img");
@@ -536,6 +518,7 @@
         if (year) metaEl.textContent = year;
       };
 
+      // Use poster saved by the workflow first; fall back to live lookup if blank
       if (item.poster) {
         applyPoster(item.poster, item.year || "");
       } else {
@@ -546,7 +529,6 @@
         });
       }
 
-      // Click & keyboard navigation
       const openHandler = () => openItem(item, true);
       card.addEventListener("click", openHandler);
       card.addEventListener("keydown", e => {
@@ -571,6 +553,13 @@
       resultCount.textContent = `${filtered.length} ${filtered.length === 1 ? "title" : "titles"}`;
 
       if (filtered.length === 0) {
+        if (MY_ITEMS.length === 0) {
+          emptyTitle.textContent = "Your collection is empty";
+          emptyDesc.textContent = "Add your first title using the workflow to see it here.";
+        } else {
+          emptyTitle.textContent = "No titles found";
+          emptyDesc.textContent = "Try searching for a different title.";
+        }
         emptyState.style.display = "block";
       } else {
         emptyState.style.display = "none";
@@ -653,9 +642,21 @@
       navbar.classList.toggle("scrolled", window.scrollY > 20);
     });
 
-    // Initial render
+    // Load items from data.json (cache-busted so new workflow commits show up right away)
+    async function loadItems() {
+      try {
+        const res = await fetch(`data.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error("Failed to load data.json");
+        MY_ITEMS = await res.json();
+      } catch {
+        MY_ITEMS = [];
+      }
+      renderGrid("");
+    }
+
+    // Initial load
     history.replaceState({ view: "home" }, "", window.location.href);
-    renderGrid("");
+    loadItems();
   </script>
 </body>
 </html>
